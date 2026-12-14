@@ -74,6 +74,8 @@ BESZEL_KEY=<key>
 BESZEL_TOKEN=<token>
 ```
 
+Also set `BESZEL_APP_URL=https://<vm name>.<tailnet>:8443` there, so the links in alerts open the hub and not `localhost`.
+
 `docker compose up -d` (or the next deploy) starts the agent. The history is in `data/beszel/`, which is ignored by git. Alerts for the VM (for example memory or disk above 80%) are set in the hub; add ntfy there as `ntfy://ntfy.sh/<topic>`.
 
 ## Change what is monitored
