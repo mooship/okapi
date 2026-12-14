@@ -33,7 +33,7 @@ endpoints:
     url: https://mapcairn.org/health
     <<: *defaults
 
-  - name: MapCairn docs
+  - name: MapCairn Docs
     group: MapCairn
     url: https://docs.mapcairn.org/health
     <<: *defaults

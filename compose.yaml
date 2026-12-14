@@ -14,3 +14,33 @@ services:
     volumes:
       - ./config:/config:ro
       - ./data:/data
+
+  # Host metrics for this VM (CPU, memory, swap, disk), so a failing box shows up before the
+  # sites do. The hub is loopback only: reach it through `tailscale serve` (see README, Host metrics).
+  beszel:
+    image: henrygd/beszel:0.21.2@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
+    container_name: okapi-hub
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./data/beszel/hub:/beszel_data
+      - ./data/beszel/socket:/beszel_socket
+
+  # Off until the hub has issued a key: set COMPOSE_PROFILES=agent, BESZEL_KEY and BESZEL_TOKEN
+  # in .env (README). It talks to the hub over a unix socket, listens on no port, and has no
+  # Docker socket, so it sees the host and nothing else.
+  beszel-agent:
+    profiles: [agent]
+    image: henrygd/beszel-agent:0.21.2@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a
+    container_name: okapi-agent
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./data/beszel/agent:/var/lib/beszel-agent
+      - ./data/beszel/socket:/beszel_socket
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+      HUB_URL: http://localhost:8090
+      KEY: ${BESZEL_KEY:-}
+      TOKEN: ${BESZEL_TOKEN:-}
