@@ -13,7 +13,7 @@ A Gatus uptime dashboard in a container. It monitors the `/health` endpoint of t
 
 ## Layout
 
-- `compose.yaml`: the container, pinned by version and digest. Loopback port 3001 only.
+- `compose.yaml`: Gatus and the Beszel hub and agent (host metrics), each pinned by version and digest. Loopback ports 3001 and 8090 only.
 - `config/endpoints.yaml`: what is monitored. Hand-edited.
 - `config/ui.yaml`: generated from `theme/` by `scripts/build-theme.mjs`. Never edit by hand.
 - `theme/`: `theme.css`, `brand.svg`, `icons/` (one favicon per monitored site).

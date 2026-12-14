@@ -48,7 +48,7 @@ jobs:
 
       - name: Gatus starts and loads the config
         run: |
-          docker compose up -d
+          docker compose up -d gatus
           # Gatus answers before its first checks run: wait for endpoints.
           count=0
           for i in $(seq 1 40); do

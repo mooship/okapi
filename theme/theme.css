@@ -116,7 +116,7 @@ h1 { font-weight: 650; }
 }
 .endpoint:has(h3 span[title="timothybrits.co.za"]) { --fav: url("{{icon:fieldnotes}}"); }
 .endpoint:has(h3 span[title="MapCairn"]) { --fav: url("{{icon:mapcairn}}"); }
-.endpoint:has(h3 span[title="MapCairn docs"]) { --fav: url("{{icon:mapcairn-docs}}"); }
+.endpoint:has(h3 span[title="MapCairn Docs"]) { --fav: url("{{icon:mapcairn-docs}}"); }
 .endpoint:has(h3 span[title="MapCairn Storybook"]) { --fav: url("{{icon:mapcairn-storybook}}"); }
 
 @media (prefers-reduced-motion: reduce) {

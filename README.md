@@ -58,6 +58,24 @@ Subscribe to that topic on the default server (`ntfy.sh`):
 
 To test, run `curl -d "test" https://ntfy.sh/<topic>`. Anyone who learns the topic can read and send alerts: if it leaks, pick a new one.
 
+## Host metrics
+
+[Beszel](https://beszel.dev) shows the VM's own CPU, memory, swap and disk, so a failing box shows up before the sites do. The hub starts with the rest of the stack, on `127.0.0.1:8090`. The agent is off until the hub has issued a key. It reads the host only: no Docker socket, no open port. Once, on the VM:
+
+```bash
+sudo tailscale serve --bg --https=8443 8090   # the hub at https://<vm name>.<tailnet>:8443
+```
+
+Open it, create the admin account, and choose **Add system**. Set the host to `/beszel_socket/beszel.sock`, copy the key and token it shows, then in the clone's `.env`:
+
+```bash
+COMPOSE_PROFILES=agent
+BESZEL_KEY=<key>
+BESZEL_TOKEN=<token>
+```
+
+`docker compose up -d` (or the next deploy) starts the agent. The history is in `data/beszel/`, which is ignored by git. Alerts for the VM (for example memory or disk above 80%) are set in the hub; add ntfy there as `ntfy://ntfy.sh/<topic>`.
+
 ## Change what is monitored
 
 Edit `config/endpoints.yaml`, then `docker compose restart gatus`. Every endpoint checks for a 200, `status` equal to `ok` in the JSON body, and a response under two seconds. A web project only belongs here once it serves `GET /health`; the contract is in [AGENTS.md](AGENTS.md).
