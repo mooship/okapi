@@ -26,6 +26,9 @@ services:
     volumes:
       - ./data/beszel/hub:/beszel_data
       - ./data/beszel/socket:/beszel_socket
+    environment:
+      # The address that links in alerts point to (README, Host metrics).
+      APP_URL: ${BESZEL_APP_URL:-http://localhost:8090}
 
   # Off until the hub has issued a key: set COMPOSE_PROFILES=agent, BESZEL_KEY and BESZEL_TOKEN
   # in .env (README). It talks to the hub over a unix socket, listens on no port, and has no
