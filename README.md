@@ -14,15 +14,11 @@ docker compose logs -f    # watch it work
 docker compose down       # stop
 ```
 
-The dashboard listens on `127.0.0.1:3001` only. To reach it from other devices on a Tailscale tailnet (HTTPS must be enabled for the tailnet):
-
-```bash
-tailscale serve --bg --https=443 3001
-```
+The dashboard listens on `127.0.0.1:3001` only. To reach it from other devices on a Tailscale tailnet, either run `tailscale serve --bg --https=443 3001` (HTTPS must be enabled for the tailnet) or, as on the VM, use Caddy on your own domain (see "Own-domain HTTPS").
 
 ## Hosting
 
-It runs on a Google Cloud `e2-micro` VM (Debian 13, `us-east1`, 30 GB standard disk, Secure Boot on) named `okapi`. The VM has no inbound firewall rules: SSH goes through Identity-Aware Proxy (`gcloud compute ssh okapi --tunnel-through-iap`) and the dashboard is served to the tailnet by `tailscale serve`.
+It runs on a Google Cloud `e2-micro` VM (Debian 13, `us-east1`, 30 GB standard disk, Secure Boot on) named `okapi`. The VM has no inbound firewall rules: SSH goes through Identity-Aware Proxy (`gcloud compute ssh okapi --tunnel-through-iap`) and the dashboard and the Beszel hub are served to the tailnet by Caddy (see "Own-domain HTTPS").
 
 A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes as the `deploy` user: it fast-forwards the clone in `/opt/status/gatus` to `main` and recreates the containers only when `config/` or `compose.yaml` changed, so a merged PR deploys itself. To deploy straight away: `sudo systemctl start okapi-deploy.service`. Logs: `journalctl -u okapi-deploy`.
 
@@ -40,7 +36,17 @@ terraform plan
 terraform apply
 ```
 
-Bootstrap, once per project: create the state bucket (`gcloud storage buckets create gs://<project>-tfstate --location us-east1 --uniform-bucket-level-access --public-access-prevention`, then `gcloud storage buckets update --versioning`) and enable `cloudresourcemanager.googleapis.com`, which Terraform needs before it can enable the other APIs. On a new VM, join the tailnet once with `sudo tailscale up --hostname=<vm name>` and `sudo tailscale serve --bg --https=443 3001`; the deploy timer does the rest. Changing Secure Boot or the service account stops the VM briefly during the apply.
+Bootstrap, once per project: create the state bucket (`gcloud storage buckets create gs://<project>-tfstate --location us-east1 --uniform-bucket-level-access --public-access-prevention`, then `gcloud storage buckets update --versioning`) and enable `cloudresourcemanager.googleapis.com`, which Terraform needs before it can enable the other APIs. On a new VM, join the tailnet once with `sudo tailscale up --hostname=<vm name>` then set up Caddy as in "Own-domain HTTPS"; the deploy timer does the rest. Changing Secure Boot or the service account stops the VM briefly during the apply.
+
+## Own-domain HTTPS
+
+Caddy on the VM serves Gatus and the Beszel hub at real hostnames on a domain you own, with Let's Encrypt certificates, reachable only over the tailnet. Gatus and the hub stay on loopback (`127.0.0.1:3001` and `:8090`); Caddy binds only the VM's Tailscale address, so nothing answers on the public IP. Certificates use the DNS-01 challenge, so no inbound port is opened.
+
+1. In Cloudflare, add DNS-only (not proxied) `A` records for each hostname pointing at `tailscale ip -4`, and an API token limited to Zone:Zone:Read and Zone:DNS:Edit on that one zone.
+2. On the VM, install a Caddy build that includes `github.com/caddy-dns/cloudflare` as `/usr/local/bin/caddy` (the stock package lacks it; `caddy list-modules` must show `dns.providers.cloudflare`), create a `caddy` system user, and copy [`infra/caddy/`](infra/caddy) into place: `Caddyfile` to `/etc/caddy/`, `caddy.service` to `/etc/systemd/system/`, and `caddy.env.example` to `/etc/caddy/caddy.env` (mode 640, owner `root:caddy`) with the token, address and hostnames filled in.
+3. Run `sudo tailscale serve reset` (Caddy needs port 443 on the tailnet address), then `sudo systemctl enable --now caddy`. Set `BESZEL_APP_URL` in `.env` to the hub's address.
+
+Caddy renews certificates by itself; follow it with `journalctl -u caddy`. Hostnames and the token live only in `/etc/caddy/caddy.env`, never in git.
 
 ## Alerts
 
@@ -62,11 +68,7 @@ To test, run `curl -d "test" https://ntfy.sh/<topic>`. Anyone who learns the top
 
 [Beszel](https://beszel.dev) shows the VM's own CPU, memory, swap and disk, so a failing box shows up before the sites do. The hub starts with the rest of the stack, on `127.0.0.1:8090`. The agent is off until the hub has issued a key. It reads the host only: no Docker socket, no open port. Once, on the VM:
 
-```bash
-sudo tailscale serve --bg --https=8443 8090   # the hub at https://<vm name>.<tailnet>:8443
-```
-
-Open it, create the admin account, and choose **Add system**. Set the host to `/beszel_socket/beszel.sock`, copy the key and token it shows, then in the clone's `.env`:
+Caddy serves the hub (see "Own-domain HTTPS"). Open it, create the admin account, and choose **Add system**. Set the host to `/beszel_socket/beszel.sock`, copy the key and token it shows, then in the clone's `.env`:
 
 ```bash
 COMPOSE_PROFILES=agent
@@ -74,7 +76,7 @@ BESZEL_KEY=<key>
 BESZEL_TOKEN=<token>
 ```
 
-Also set `BESZEL_APP_URL=https://<vm name>.<tailnet>:8443` there, so the links in alerts open the hub and not `localhost`.
+Also set `BESZEL_APP_URL=https://<the hub's hostname>` there, so the links in alerts open the hub and not `localhost`.
 
 `docker compose up -d` (or the next deploy) starts the agent. The history is in `data/beszel/`, which is ignored by git. Alerts for the VM (for example memory or disk above 80%) are set in the hub; add ntfy there as `ntfy://ntfy.sh/<topic>`.
 
