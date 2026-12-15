@@ -6,6 +6,7 @@ locals {
     "iap.googleapis.com",
     "billingbudgets.googleapis.com",
     "recommender.googleapis.com",
+    "secretmanager.googleapis.com",
   ]
 }
 
@@ -90,6 +91,9 @@ resource "google_compute_instance" "vm" {
   metadata = {
     startup-script     = file("${path.module}/startup.sh")
     tailscale-hostname = var.vm_name
+    gatus-hostname     = var.gatus_hostname
+    beszel-hostname    = var.beszel_hostname
+    caddy-token-secret = google_secret_manager_secret.caddy_token.secret_id
   }
 
   lifecycle {

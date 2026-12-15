@@ -33,3 +33,23 @@ variable "budget_usd" {
   type        = number
   default     = 1
 }
+
+variable "cloudflare_zone_id" {
+  description = "Cloudflare zone that holds the hostnames below."
+  type        = string
+}
+
+variable "gatus_hostname" {
+  description = "Hostname Caddy serves Gatus on, in the zone above."
+  type        = string
+}
+
+variable "beszel_hostname" {
+  description = "Hostname Caddy serves the Beszel hub on, in the zone above."
+  type        = string
+}
+
+variable "tailnet_ip" {
+  description = "The VM's Tailscale IPv4 address (`tailscale ip -4`). The DNS records point here."
+  type        = string
+}

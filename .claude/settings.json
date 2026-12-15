@@ -31,7 +31,21 @@
       "Bash(gcloud compute instances describe *)",
       "Bash(gcloud compute instances list *)",
       "Bash(gcloud compute firewall-rules list *)",
-      "Bash(docker buildx imagetools inspect *)"
+      "Bash(docker buildx imagetools inspect *)",
+      "Bash(git pull:*)",
+      "Bash(git branch -D:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh api repos/*)",
+      "Bash(terraform init:*)",
+      "Bash(terraform apply *.tfplan)",
+      "Bash(gcloud compute ssh okapi *)",
+      "Bash(gcloud compute scp *)",
+      "Bash(gcloud auth print-access-token)",
+      "Bash(security find-generic-password -s okapi-terraform-cloudflare *)",
+      "Bash(cf dns records list *)",
+      "Bash(cf dns records create *)",
+      "Bash(cf zones list*)",
+      "Bash(cf user tokens permission-groups *)"
     ],
     "deny": [
       "Bash(git push --force:*)",

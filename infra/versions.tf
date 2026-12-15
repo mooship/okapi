@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/google"
       version = "~> 8.12"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.30"
+    }
   }
 
   # Bucket comes from backend.hcl (git-ignored): terraform init -backend-config=backend.hcl
@@ -23,3 +27,6 @@ provider "google" {
   user_project_override = true
   billing_project       = var.project_id
 }
+
+# Reads CLOUDFLARE_API_TOKEN from the environment (README, Infrastructure as code).
+provider "cloudflare" {}
