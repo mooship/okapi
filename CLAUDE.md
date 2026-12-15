@@ -2,7 +2,7 @@
 
 ## Project skills and agents
 
-Load the skill in `.claude/skills/` that matches the task before you start; the skills are the procedures behind `AGENTS.md`, which wins where they differ. The agents in `.claude/agents/` run `sonnet`.
+Load the skill in `.claude/skills/` that matches the task before you start; the skills are the procedures behind `AGENTS.md`, which wins where they differ. Skills: `add-endpoint`, `add-health-endpoint`, `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first`. Agents in `.claude/agents/`, all `sonnet`: `implementer`, `fresh-eyes-reviewer`, `lean-reviewer`, `security-reviewer`; the reviewers are read-only. Never run `terraform apply`, `terraform destroy` or a `gcloud` instance or disk delete: see "Never run" in `AGENTS.md`; `.claude/settings.json` denies them.
 
 ## Models
 

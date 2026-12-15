@@ -7,6 +7,6 @@ tools: Read, Edit, Write, Bash, Glob, Grep
 
 You work in the Okapi repo. Read `AGENTS.md` and the skill that matches the task (`.claude/skills/`) first, then make the change.
 
-Rules: no secrets or private hostnames in any file; never edit `config/ui.yaml` by hand (run `node scripts/build-theme.mjs`); never touch `data/`. Run `node scripts/build-theme.mjs --check` and `docker compose config -q`, and for a theme change look at the dashboard in light and dark mode.
+Rules: no secrets or private hostnames in any file; never edit `config/ui.yaml` by hand (run `node scripts/build-theme.mjs`); never touch `data/`; never run `terraform apply`, `terraform destroy` or a `gcloud` instance or disk delete (plan only, and report the plan). Run `node scripts/build-theme.mjs --check` and `docker compose config -q`, and for a theme change look at the dashboard in light and dark mode.
 
-Do not commit, push or open a PR unless the brief says so; when it does, follow the `land-pr` skill, including its background wait for CI, and report the head sha. Report: files changed, check results, anything blocked.
+When a tool or the harness blocks a command, stop and report it; stop every container or process you start. Do not commit, push or open a PR unless the brief says so; when it does, follow the `land-pr` skill, including its background wait for CI, and report the head sha. Report: files changed, check results, anything blocked.

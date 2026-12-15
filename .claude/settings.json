@@ -36,22 +36,27 @@
       "Bash(gcloud compute scp *)",
       "Bash(gcloud auth print-access-token)",
       "Bash(security find-generic-password -s okapi-terraform-cloudflare *)",
-      "Bash(gh pr merge * --squash --match-head-commit *)",
-      "Bash(terraform apply okapi.tfplan)"
+      "Bash(gh pr merge * --squash --match-head-commit *)"
     ],
     "deny": [
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(gh auth:*)",
-      "Bash(gh pr merge:*--admin*)",
       "Bash(terraform destroy:*)",
       "Bash(scripts/deploy.sh:*)",
       "Bash(bash scripts/deploy.sh:*)",
-      "Bash(rm -rf data:*)",
       "Read(.env)",
       "Read(.env.local)",
       "Read(.env.production)",
-      "Read(.env.development)"
+      "Read(.env.development)",
+      "Bash(terraform apply:*)",
+      "Bash(terraform -chdir=* apply:*)",
+      "Bash(terraform -chdir=* destroy:*)",
+      "Bash(gcloud compute instances delete:*)",
+      "Bash(gcloud compute disks delete:*)",
+      "Bash(gh pr merge * --admin*)",
+      "Bash(rm -rf */data:*)",
+      "Bash(rm -rf data*)"
     ]
   }
 }

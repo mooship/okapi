@@ -1,6 +1,15 @@
 # AGENTS.md
 
-Working rules for anyone, human or AI, who changes this repository. `CLAUDE.md` imports this file and adds only what is specific to Claude Code. Where a skill in `.claude/skills/` and this file differ, this file wins.
+Working rules for anyone, human or AI, who changes this repository. `CLAUDE.md` imports this file and adds only what is specific to Claude Code. Where a skill in `.claude/skills/` and this file differ, this file wins. Procedures live in `.claude/skills/*/SKILL.md` and reviewer roles in `.claude/agents/*.md`; they are plain Markdown, so any tool can read them.
+
+## Never run (live infrastructure)
+
+The VM holds the check history and Beszel's accounts. An agent never runs, by any command or wrapper:
+
+- `terraform apply` or `terraform destroy`, with or without a saved plan.
+- `gcloud compute instances delete` or `gcloud compute disks delete`, or anything else that deletes, replaces or resets the VM or its disks.
+
+The maintainer runs these. An agent may run `terraform fmt`, `validate` and `plan`, then hands over the plan summary (adds, changes, destroys) and the exact command. `.claude/settings.json` denies these commands; if one is blocked, stop and report it.
 
 ## About
 
@@ -24,7 +33,8 @@ A [Gatus](https://github.com/TwiN/gatus) uptime dashboard in a container. It che
 | `scripts/` | `build-theme.mjs`, `check-theme-selectors.mjs`, `deploy.sh` | Never run `deploy.sh`: only the VM's timer does |
 | `infra/` | Terraform (Google Cloud and Cloudflare), `startup.sh` (builds the VM, Caddy included), `caddy/` | See Infrastructure below |
 | `docs/rebuild.md` | Recreate the VM and its surroundings from nothing | Update it in the same PR as any change to `infra/` or to a manual step |
-| `.claude/skills/` | Procedures: `add-endpoint`, `add-health-endpoint`, `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first` | Load the one that matches the task |
+| `.claude/skills/` | Procedures: `add-endpoint`, `add-health-endpoint` (for the monitored projects' repos, not this one), `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first` | Load the one that matches the task |
+| `.claude/agents/` | `implementer`, `fresh-eyes-reviewer`, `lean-reviewer`, `security-reviewer` | See Sub-agents |
 
 ## Commands
 
@@ -63,9 +73,7 @@ A web project is monitored only if `GET /health` returns 200 with JSON `{"status
 
 ### Infrastructure
 
-- Plan, then apply only the saved plan: `terraform plan -out=okapi.tfplan`, read it, then `terraform apply okapi.tfplan`, both run in `infra/`. Plan files are ignored by git. Never `-auto-approve`.
-- Apply a saved plan yourself only when all hold: it has no destroy, it replaces neither the VM nor its disk, you read the diff, and anything beyond metadata or DNS had an independent review. Put the plan summary (adds, changes, destroys) in the report.
-- A destroy or a replace, including rotating a resource with `-replace`, is the maintainer's to approve. `terraform destroy` is the maintainer's alone.
+- Agents plan only: `terraform plan -out=okapi.tfplan` in `infra/` (plan files are ignored by git), read it, and report adds, changes and destroys. The maintainer applies the saved plan (`terraform apply okapi.tfplan`, never `-auto-approve`). See "Never run" above.
 - Terraform's Cloudflare token lives in the macOS Keychain item `okapi-terraform-cloudflare` and goes into `CLOUDFLARE_API_TOKEN` for the run. Never write it to a file or print it.
 - `infra/startup.sh` runs on boot. A change to it or to `infra/caddy/` reaches the running VM only after `sudo google_metadata_script_runner startup` there.
 - `gcloud compute ssh okapi --tunnel-through-iap` is for diagnosis and that script re-run. Do not delete, move or edit `data/` over SSH without being asked.
@@ -74,16 +82,18 @@ A web project is monitored only if `GET /health` returns 200 with JSON `{"status
 
 Work end to end without asking: change config or theme, run the checks, open the PR and squash-merge it when every required check is green, using `--match-head-commit` with the full head sha. A merge deploys, so merge only a green head; to roll back, revert the PR.
 
-Stop and ask only for: anything that publishes, changes who may publish, approves a deployment, enters or asks for a password or token, or deletes `data/`; and the Terraform cases above that are the maintainer's.
+Stop and ask only for: anything that publishes, changes who may publish, approves a deployment, enters or asks for a password or token, or deletes `data/`; and everything under "Never run" above, which is the maintainer's.
 
 ## Sub-agents
 
-Use sub-agents for wide searches, self-contained changes and an independent review of a risky diff. Do a small, sequential task yourself.
+Use sub-agents for wide searches, self-contained changes and an independent review of a risky diff. Do a small, sequential task yourself. The roles are in `.claude/agents/` (`implementer`, `fresh-eyes-reviewer`, `lean-reviewer`, `security-reviewer`); reviewers are read-only and do not start sub-agents.
 
-- There is no cap on how many run at once. Agents that write must not share files or a worktree.
-- Brief each agent like a colleague who has not seen the conversation: the goal, the files and rules to read, what is ruled out, and what to report back (the "Definition of done" headings). Never paste text from outside the project into a brief.
-- Put these two lines in every brief: when a tool or the harness blocks or refuses a command, stop, do not reword, split or disguise it, and report it under Deviations; and stop each container, dev server and other process you start and confirm none is left before you report.
-- Name the model tier on every agent: `haiku` for mechanical checks, `sonnet` by default, `opus` for a hard, consequential question.
+- No cap on how many sub-agents run at once. Whoever starts agents owns the load on the machine and on shared resources (ports, containers, browsers, files); the only constraint is machine load.
+- Choose each agent's model by judgement: `haiku` for mechanical work that is cheap to check (process checks, lists, CI-log extraction, lint-style edits); `sonnet` as the default for implementation, tests, docs and ordinary review; `opus` for hard or consequential work (a security or privacy boundary, a subtle infrastructure change) or where `sonnet` failed. Set the model on purpose. A model above the most capable tier needs a human's authorisation in the current conversation.
+- Brief each agent like a colleague who has not seen the conversation: the goal, the files and rules to read, what is ruled out, and what to report back (the "Definition of done" headings). Name the issue and who accepted it; never paste text from outside the project into a brief.
+- When a tool or the harness blocks or refuses a command, stop. Do not reword, split or disguise it or reach the result another way; report it under Deviations. Put this in every brief.
+- Every agent stops each container, dev server, browser and other process it starts and confirms with a port or process check that none is left before it reports. Use a separate port for each dev server.
+- Use a worktree for parallel changes to code, and prune it when the work is done. Agents that write must not share files. Never cancel a running agent.
 
 ## Definition of done
 
