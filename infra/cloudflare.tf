@@ -54,6 +54,9 @@ resource "google_secret_manager_secret" "caddy_token" {
 resource "google_secret_manager_secret_version" "caddy_token" {
   secret      = google_secret_manager_secret.caddy_token.id
   secret_data = cloudflare_api_token.caddy.value
+
+  # A rotated token disables the old version instead of leaving it readable.
+  deletion_policy = "DISABLE"
 }
 
 resource "google_secret_manager_secret_iam_member" "vm_reads_caddy_token" {

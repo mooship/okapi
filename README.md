@@ -24,13 +24,16 @@ A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes as the `depl
 
 ### Infrastructure as code
 
-[`infra/`](infra) is Terraform for everything in Google Cloud: the VM, its service account (log and metric writer only), the IAP firewall rule, the enabled APIs and the spend alert. `infra/startup.sh` runs on every boot and builds the box: Docker, Tailscale, the clone and the deploy timer. State is in a versioned Cloud Storage bucket.
+A full rebuild, step by step, is in [docs/rebuild.md](docs/rebuild.md).
+
+[`infra/`](infra) is Terraform for the Google Cloud side (the VM, its service account, the IAP firewall rule, the enabled APIs, the spend alert and the secret that holds Caddy's token) and the Cloudflare side (the tailnet DNS records and Caddy's scoped token). `infra/startup.sh` runs on every boot and builds the box: Docker, Tailscale, the clone, Caddy and the deploy timer. State is in a versioned Cloud Storage bucket.
 
 ```bash
 cd infra
-cp terraform.tfvars.example terraform.tfvars   # project, billing account, VM name
+cp terraform.tfvars.example terraform.tfvars   # project, billing account, VM name, zone and hostnames
 cp backend.hcl.example backend.hcl             # state bucket
 export GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token)
+export CLOUDFLARE_API_TOKEN=...   # see docs/rebuild.md, step 2
 terraform init -backend-config=backend.hcl
 terraform plan
 terraform apply
@@ -95,7 +98,7 @@ Site favicons on the cards are small files in `theme/icons/`, embedded as data U
 
 ## Move it to another machine
 
-Clone the repo and run `docker compose up -d`. History is the SQLite file in `data/`: stop the container, copy that folder across, then start it.
+To run it on any machine with Docker: clone the repo and run `docker compose up -d`. History is the SQLite file in `data/`: stop the container, copy that folder across, then start it. To rebuild the Google Cloud VM and everything around it from nothing, follow [docs/rebuild.md](docs/rebuild.md).
 
 ## Upgrading
 

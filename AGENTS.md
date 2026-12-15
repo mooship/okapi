@@ -19,6 +19,7 @@ A Gatus uptime dashboard in a container. It monitors the `/health` endpoint of t
 - `theme/`: `theme.css`, `brand.svg`, `icons/` (one favicon per monitored site).
 - `scripts/`: `build-theme.mjs`, and `deploy.sh`, which only the VM's timer runs; do not run it locally.
 - `infra/`: Terraform for the Google Cloud side (VM, IAM, firewall, APIs, budget, the Caddy token's secret) and the Cloudflare side (tailnet DNS records, Caddy's scoped DNS token), and `startup.sh`, which builds the VM, Caddy included. `infra/caddy/` holds the Caddyfile and unit. Plan and apply as in the README; never put a project ID, billing account or token in a committed file (`terraform.tfvars` and `backend.hcl` are ignored).
+- `docs/rebuild.md`: how to recreate the VM and everything around it from nothing. A change to `infra/` or to a manual step updates it in the same PR.
 - `.claude/skills/`: the procedures; load the one that matches the task.
 
 ## Commands
