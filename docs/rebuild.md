@@ -59,6 +59,11 @@ How to recreate the whole setup in a new Google Cloud project, or after the VM i
 - Caddy's token can edit every DNS record in its zone, and the VM holds it. Anything running on the VM (the `deploy` user is in the `docker` group) can also read it from Secret Manager. Use a dedicated zone if the zone ever carries sites that matter more than this one.
 - The token value is in the Terraform state; keep the state bucket private.
 
+## Loose ends from the first build
+
+- Caddy ran for a short time with `--environ`, which printed the Cloudflare token it was started with into the VM's journal. The unit no longer does that. The token only edits DNS in one zone; rotate it when convenient with `terraform apply -replace=cloudflare_api_token.caddy` (a replace, so it needs a person's approval), then `sudo google_metadata_script_runner startup` on the VM.
+- `data/data.db.bak-before-docs-rename` on the VM is a copy of the Gatus database from before one card's stored name was corrected by hand (Gatus keeps the name an endpoint first had). Delete it once you are happy with the dashboard.
+
 ## Day-to-day
 
 - Change the dashboard or monitoring: a pull request to `main`; the VM deploys it within 15 minutes.
