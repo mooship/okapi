@@ -8,7 +8,7 @@ services:
         required: false
     environment:
       GATUS_CONFIG_PATH: /config
-    # Loopback only: reached through `tailscale serve`.
+    # Loopback only: reached through Caddy (README, Own-domain HTTPS).
     ports:
       - "127.0.0.1:3001:8080"
     volumes:
@@ -16,7 +16,7 @@ services:
       - ./data:/data
 
   # Host metrics for this VM (CPU, memory, swap, disk), so a failing box shows up before the
-  # sites do. The hub is loopback only: reach it through `tailscale serve` (see README, Host metrics).
+  # sites do. The hub is loopback only: Caddy serves it (README, Own-domain HTTPS).
   beszel:
     image: henrygd/beszel:0.21.2@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
     container_name: okapi-hub

@@ -1,0 +1,14 @@
+# Tailnet-only HTTPS. Hostnames and the Tailscale IP come from /etc/caddy/caddy.env.
+{
+	# Certificates via the DNS-01 challenge: nothing listens on the public internet.
+	default_bind {$TAILNET_IP}
+	acme_dns cloudflare {env.CF_API_TOKEN}
+}
+
+{$GATUS_HOST} {
+	reverse_proxy 127.0.0.1:3001
+}
+
+{$BESZEL_HOST} {
+	reverse_proxy 127.0.0.1:8090
+}
