@@ -8,6 +8,8 @@ services:
         required: false
     environment:
       GATUS_CONFIG_PATH: /config
+      # Where the Beszel check looks; .env sets the public address on the VM.
+      BESZEL_APP_URL: ${BESZEL_APP_URL:-http://beszel:8090}
     # Loopback only: reached through Caddy (README, Own-domain HTTPS).
     ports:
       - "127.0.0.1:3001:8080"

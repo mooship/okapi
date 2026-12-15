@@ -42,3 +42,15 @@ endpoints:
     group: MapCairn
     url: https://storybook.mapcairn.org/health
     <<: *defaults
+
+  # The Beszel hub is not one of my web projects, so it has no /health contract: its own
+  # /api/health stands in. This checks Caddy, the certificate and the hub together; the address
+  # comes from the environment so no hostname is committed.
+  - name: Beszel
+    group: Host
+    url: "${BESZEL_APP_URL}/api/health"
+    <<: *defaults
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 2000"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
