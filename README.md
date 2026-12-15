@@ -77,13 +77,13 @@ BESZEL_KEY=<key>
 BESZEL_TOKEN=<token>
 ```
 
-Also set `BESZEL_APP_URL=https://<the hub's hostname>` there, so the links in alerts open the hub and not `localhost`.
+`BESZEL_APP_URL` (the hub's public address, so alert links do not open `localhost`) is set in that `.env` by `infra/startup.sh`; Gatus reads it too, to check the hub at `/api/health`.
 
 `docker compose up -d` (or the next deploy) starts the agent. The history is in `data/beszel/`, which is ignored by git. Alerts for the VM (for example memory or disk above 80%) are set in the hub; add ntfy there as `ntfy://ntfy.sh/<topic>`.
 
 ## Change what is monitored
 
-Edit `config/endpoints.yaml`, then `docker compose restart gatus`. Every endpoint checks for a 200, `status` equal to `ok` in the JSON body, and a response under two seconds. A web project only belongs here once it serves `GET /health`; the contract is in [AGENTS.md](AGENTS.md).
+Edit `config/endpoints.yaml`, then `docker compose restart gatus`. Every endpoint checks for a 200, `status` equal to `ok` in the JSON body, and a response under two seconds. A web project only belongs here once it serves `GET /health`; the contract is in [AGENTS.md](AGENTS.md). The one exception is the Beszel hub, which has no such route: it is checked at its own `/api/health` for a 200, response time and certificate expiry, so a failing Caddy certificate renewal shows up as an alert.
 
 ## Change the look
 
