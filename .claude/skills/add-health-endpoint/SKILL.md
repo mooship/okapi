@@ -1,6 +1,6 @@
 ---
 name: add-health-endpoint
-description: The standard recipe for adding a /health endpoint to one of my web projects so it can be monitored. Use when a project has no /health route, or when starting a new web project.
+description: The standard recipe for adding a /health endpoint to a web project (in that project's own repo, not this one) so it can be monitored. Use when a project has no /health route, or when starting a new web project.
 ---
 
 # Add `/health` to a project
