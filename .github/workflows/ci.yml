@@ -53,7 +53,7 @@ jobs:
           count=0
           for i in $(seq 1 40); do
             count=$(curl -fsS http://127.0.0.1:3001/api/v1/endpoints/statuses 2>/dev/null \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).length)}catch{console.log(0)}})')
+              | jq length 2>/dev/null || echo 0)
             [ "$count" -ge 1 ] && break
             sleep 2
           done
