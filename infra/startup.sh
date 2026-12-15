@@ -1,15 +1,16 @@
 #!/bin/bash
 # Runs as root on every boot, so it must be idempotent. Builds the VM from Debian 13: Docker,
 # Tailscale, a clone of this repo, Caddy for tailnet HTTPS and the deploy timer. Joining the tailnet
-# is manual (README); Caddy waits for it.
+# is manual (docs/rebuild.md); Caddy waits for it.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 REPO=https://github.com/mooship/okapi.git
 HOME_DIR=/opt/status # the name from before the rename to Okapi; moving it would mean re-cloning
 CLONE=$HOME_DIR/gatus
-NAME=$(curl -fsS -H 'Metadata-Flavor: Google' \
-  http://metadata.google.internal/computeMetadata/v1/instance/attributes/tailscale-hostname)
+META=http://metadata.google.internal/computeMetadata/v1
+meta() { curl -fsS -H 'Metadata-Flavor: Google' "$META/$1"; }
+NAME=$(meta instance/attributes/tailscale-hostname)
 
 install -d -m 0755 /etc/apt/keyrings
 
@@ -43,12 +44,6 @@ fi
 id deploy >/dev/null 2>&1 || useradd --system --create-home --home-dir "$HOME_DIR" --shell /usr/sbin/nologin --groups docker deploy
 [ -d "$CLONE/.git" ] || runuser -u deploy -- git clone -q "$REPO" "$CLONE"
 
-# `tailscale serve` needs operator rights for a non-root user.
-tailscale set --operator=deploy 2>/dev/null || true
-if ! tailscale status >/dev/null 2>&1; then
-  echo "Not on the tailnet yet: run 'sudo tailscale up --hostname=$NAME'." >&2
-fi
-
 cat >/etc/systemd/system/okapi-deploy.service <<UNIT
 [Service]
 Type=oneshot
@@ -70,10 +65,6 @@ systemctl enable --now okapi-deploy.timer
 # Pinned. The stock package lacks the Cloudflare DNS module, so use the download service's build.
 CADDY_VERSION=v2.11.9
 CADDY_DNS_CLOUDFLARE=v0.2.4
-caddy_upgraded=0
-META=http://metadata.google.internal/computeMetadata/v1
-meta() { curl -fsS -H 'Metadata-Flavor: Google' "$META/$1"; }
-
 if ! /usr/local/bin/caddy version 2>/dev/null | grep -q "^$CADDY_VERSION "; then
   curl -fsSL -o /usr/local/bin/caddy.new \
     "https://caddyserver.com/api/download?os=linux&arch=$(dpkg --print-architecture)&version=$CADDY_VERSION&p=github.com/caddy-dns/cloudflare@$CADDY_DNS_CLOUDFLARE"
@@ -81,7 +72,6 @@ if ! /usr/local/bin/caddy version 2>/dev/null | grep -q "^$CADDY_VERSION "; then
   MODULES=$(/usr/local/bin/caddy.new list-modules)
   grep -q '^dns.providers.cloudflare$' <<<"$MODULES"
   mv /usr/local/bin/caddy.new /usr/local/bin/caddy
-  caddy_upgraded=1
 fi
 id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --shell /usr/sbin/nologin caddy
 
@@ -100,25 +90,16 @@ if tailscale status >/dev/null 2>&1; then
   TAILNET_IP=$(tailscale ip -4 | head -n1)
   [ -n "$TAILNET_IP" ] && [ -n "$CF_API_TOKEN" ]
 
+  # The file exists with its final owner and mode before the token is written into it.
   install -d -m 0755 /etc/caddy
-  (
-    umask 077
-    printf 'CF_API_TOKEN=%s\nTAILNET_IP=%s\nGATUS_HOST=%s\nBESZEL_HOST=%s\n' \
-      "$CF_API_TOKEN" "$TAILNET_IP" "$GATUS_HOST" "$BESZEL_HOST" >/etc/caddy/caddy.env.new
-  )
-  chown root:caddy /etc/caddy/caddy.env.new && chmod 0640 /etc/caddy/caddy.env.new
-
-  changed=$caddy_upgraded
-  put() { # put <source> <destination>: replace only on change
-    if ! cmp -s "$1" "$2"; then install -m "${3:-0644}" -o root -g "${4:-root}" "$1" "$2"; changed=1; fi
-  }
-  put /etc/caddy/caddy.env.new /etc/caddy/caddy.env 0640 caddy
-  rm -f /etc/caddy/caddy.env.new
-  put "$CLONE/infra/caddy/Caddyfile" /etc/caddy/Caddyfile
-  put "$CLONE/infra/caddy/caddy.service" /etc/systemd/system/caddy.service
+  install -m 0640 -o root -g caddy /dev/null /etc/caddy/caddy.env
+  printf 'CF_API_TOKEN=%s\nTAILNET_IP=%s\nGATUS_HOST=%s\nBESZEL_HOST=%s\n' \
+    "$CF_API_TOKEN" "$TAILNET_IP" "$GATUS_HOST" "$BESZEL_HOST" >/etc/caddy/caddy.env
+  install -m 0644 "$CLONE/infra/caddy/Caddyfile" /etc/caddy/Caddyfile
+  install -m 0644 "$CLONE/infra/caddy/caddy.service" /etc/systemd/system/caddy.service
   systemctl daemon-reload
   systemctl enable caddy >/dev/null 2>&1
-  if [ "$changed" = 1 ]; then systemctl restart caddy; else systemctl start caddy; fi
+  systemctl restart caddy
   sleep 3
   systemctl is-active --quiet caddy || echo "Caddy is not running: see 'journalctl -u caddy'." >&2
 
@@ -135,5 +116,5 @@ if tailscale status >/dev/null 2>&1; then
     (cd "$CLONE" && runuser -u deploy -- docker compose up -d) || true
   fi
 else
-  echo "Not on the tailnet yet: Caddy is installed but not started." >&2
+  echo "Not on the tailnet yet: run 'sudo tailscale up --hostname=$NAME'. Caddy is installed but not started." >&2
 fi

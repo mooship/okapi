@@ -1,71 +1,90 @@
 # AGENTS.md
 
-Working rules for anyone, human or AI, who changes this repository. `CLAUDE.md` imports this file and adds only what is specific to Claude Code.
+Working rules for anyone, human or AI, who changes this repository. `CLAUDE.md` imports this file and adds only what is specific to Claude Code. Where a skill in `.claude/skills/` and this file differ, this file wins.
 
 ## About
 
-A Gatus uptime dashboard in a container. It monitors the `/health` endpoint of the maintainer's web projects. Single maintainer; the dashboard is private to a tailnet; the repository is public.
+A [Gatus](https://github.com/TwiN/gatus) uptime dashboard in a container. It checks the `/health` endpoint of the maintainer's web projects, plus the Beszel hub. One maintainer. The dashboard is private to a tailnet. The repository is public.
 
 ## Hosting
 
-- It runs on a Google Cloud e2-micro VM named `okapi` in `us-east1-b`, not on the home network, so home router outages do not affect its checks.
-- A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes: it fast-forwards to `main` and recreates the container if the commit changed. **A merge to `main` is a production deploy** within 15 minutes. Setup and logs are in the README, "Hosting".
+- A Google Cloud e2-micro VM, `okapi`, in `us-east1-b`: not the home network, so a home outage does not stop the checks.
+- A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes. It fast-forwards the clone to `main` and recreates the containers only when `config/` or `compose.yaml` changed. **A merge to `main` is a production deploy** within 15 minutes.
+- Gatus listens on `127.0.0.1:3001` and the Beszel hub on `127.0.0.1:8090`. Caddy on the VM serves both to the tailnet over HTTPS on the VM's Tailscale address. Nothing is published on the public IP, and the firewall allows only IAP SSH.
+- Setup is in the README, "Hosting". Rebuilding from nothing is in `docs/rebuild.md`.
 
 ## Layout
 
-- `compose.yaml`: Gatus and the Beszel hub and agent (host metrics), each pinned by version and digest. Loopback ports 3001 and 8090 only; Caddy on the VM serves them to the tailnet over HTTPS.
-- `config/endpoints.yaml`: what is monitored. Hand-edited.
-- `config/ui.yaml`: generated from `theme/` by `scripts/build-theme.mjs`. Never edit by hand.
-- `theme/`: `theme.css`, `brand.svg`, `icons/` (one favicon per monitored site).
-- `scripts/`: `build-theme.mjs`, and `deploy.sh`, which only the VM's timer runs; do not run it locally.
-- `infra/`: Terraform for the Google Cloud side (VM, IAM, firewall, APIs, budget, the Caddy token's secret) and the Cloudflare side (tailnet DNS records, Caddy's scoped DNS token), and `startup.sh`, which builds the VM, Caddy included. `infra/caddy/` holds the Caddyfile and unit. Plan and apply as in the README; never put a project ID, billing account or token in a committed file (`terraform.tfvars` and `backend.hcl` are ignored).
-- `docs/rebuild.md`: how to recreate the VM and everything around it from nothing. A change to `infra/` or to a manual step updates it in the same PR.
-- `.claude/skills/`: the procedures; load the one that matches the task.
+| Path | What it is | Rule |
+| --- | --- | --- |
+| `compose.yaml` | Gatus, the Beszel hub and agent | Loopback ports only; every image pinned by version and digest |
+| `config/endpoints.yaml` | What is monitored | Hand-edited |
+| `config/ui.yaml` | Dashboard config generated from `theme/` | Never edit; run `node scripts/build-theme.mjs` |
+| `theme/` | `theme.css`, `brand.svg`, `icons/` (one favicon per card) | See Theme below |
+| `scripts/` | `build-theme.mjs`, `check-theme-selectors.mjs`, `deploy.sh` | Never run `deploy.sh`: only the VM's timer does |
+| `infra/` | Terraform (Google Cloud and Cloudflare), `startup.sh` (builds the VM, Caddy included), `caddy/` | See Infrastructure below |
+| `docs/rebuild.md` | Recreate the VM and its surroundings from nothing | Update it in the same PR as any change to `infra/` or to a manual step |
+| `.claude/skills/` | Procedures: `add-endpoint`, `add-health-endpoint`, `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first` | Load the one that matches the task |
 
 ## Commands
 
 ```bash
-node scripts/build-theme.mjs --check   # must pass; run without --check after editing theme/
-node scripts/check-theme-selectors.mjs # with Gatus running: theme.css only uses classes it ships
-docker compose config -q               # validate compose.yaml
+node scripts/build-theme.mjs --check    # must pass; run without --check after editing theme/
+node scripts/check-theme-selectors.mjs  # with Gatus running: theme.css uses only classes Gatus ships
+docker compose config -q                # validate compose.yaml
 terraform -chdir=infra fmt -check && terraform -chdir=infra validate   # after editing infra/
-docker compose up -d && docker compose logs --tail 50 gatus   # run and look for config errors
+docker compose up -d && docker compose logs --tail 50 gatus            # run it; look for config errors
 ```
+
+Docker on the maintainer's Mac is OrbStack: run `orbctl start` if the daemon is down. Stop what you started (`docker compose down`) before you report.
 
 ## The `/health` contract
 
-A web project is monitored only if `GET /health` returns 200 with JSON `{"status":"ok"}`, `Cache-Control: no-store`, and nothing else: no database, secrets, version or user data. Liveness only. The skill `add-health-endpoint` is the standard recipe for adding it to a project.
+A web project is monitored only if `GET /health` returns 200 with JSON `{"status":"ok"}`, `Cache-Control: no-store`, and nothing else: no database, secrets, version or user data. Liveness only. The skill `add-health-endpoint` adds it to a project. The one exception is the Beszel hub, checked at its own `/api/health` for status, response time and certificate expiry.
 
 ## Rules
 
-- **No secrets, ever.** This repo is public. No tokens, webhook URLs, passwords or private hostnames in any file, commit message or PR. Alert credentials, if added later, come from environment variables (`${NAME}` in Gatus config) kept out of git (`.env` is ignored); only names go in `.env.example`.
-- **Pinning.** Pin the Gatus image by version and digest and GitHub Actions by commit SHA.
-- **Data is state.** `data/` holds the check history. Never delete or commit it without asking.
-- **Theme.** CSS goes through Gatus's HSL variables with the `:root:root` specificity trick, because Gatus loads its own stylesheet after `custom.css`. No `$` in `theme.css` (Gatus substitutes environment variables). Data URIs do not work for favicon links; the logo and card icons are fine.
-- **Verify visually.** After a theme change, load the dashboard in light and dark mode and look at it before calling it done.
-- **Commits and PRs.** Conventional Commits. Work on a branch, open a PR, let CI pass, squash-merge. No assistant attribution in PR text. Issues and PRs are public: plain facts, neutral voice, no personal details.
+- **No secrets, ever.** The repository is public. No token, webhook URL, password, project ID, billing account or private hostname in any file, commit message or PR. Credentials come from environment variables (`${NAME}` in Gatus config, kept in the ignored `.env`); only names go in `.env.example`. Hostnames reach config through the environment (`BESZEL_APP_URL`), not the repo.
+- **Pinning.** Pin images by version and digest, GitHub Actions by commit SHA, and Caddy by version in `infra/startup.sh`.
+- **Data is state.** `data/` holds the check history and Beszel's accounts. Never delete or commit it. Change it only when asked, and take a copy first.
+- **Delete before adding.** The best config is the config not written. Add no option, script or abstraction without a user today (skill `delete-first`).
+- **Stay on task.** No unrelated changes inside a change about something else.
+- **Commits and PRs.** Conventional Commits, one change per PR, on a branch. CI passes, then squash-merge. PR text has no assistant attribution. Issues and PRs are public: plain facts, neutral voice, no personal details.
+- **Prose.** Plain, specific British English. No em dash as a connector.
+
+### Theme
+
+- Colours go through Gatus's HSL variables, with `:root:root` in front of any selector that must beat Gatus's own stylesheet (it loads after `custom.css`).
+- No `$` in `theme.css`: Gatus substitutes environment variables in config.
+- Data URIs work for the logo and card icons, not for the favicon `<link>`.
+- A card icon needs an entry in `config/endpoints.yaml` and a `span[title="<name>"]` line in `theme.css` with the same name. The build fails if they disagree.
+- Gatus keeps the name an endpoint was first stored with in `data/data.db`. Renaming a card in config does not rename it on the dashboard, and the icon selector then stops matching; the stored name has to be changed on the VM.
+- After a theme change, load the dashboard in light and dark mode and look at it before you call it done.
+
+### Infrastructure
+
+- Plan, then apply only the saved plan: `terraform plan -out=okapi.tfplan`, read it, then `terraform apply okapi.tfplan`, both run in `infra/`. Plan files are ignored by git. Never `-auto-approve`.
+- Apply a saved plan yourself only when all hold: it has no destroy, it replaces neither the VM nor its disk, you read the diff, and anything beyond metadata or DNS had an independent review. Put the plan summary (adds, changes, destroys) in the report.
+- A destroy or a replace, including rotating a resource with `-replace`, is the maintainer's to approve. `terraform destroy` is the maintainer's alone.
+- Terraform's Cloudflare token lives in the macOS Keychain item `okapi-terraform-cloudflare` and goes into `CLOUDFLARE_API_TOKEN` for the run. Never write it to a file or print it.
+- `infra/startup.sh` runs on boot. A change to it or to `infra/caddy/` reaches the running VM only after `sudo google_metadata_script_runner startup` there.
+- `gcloud compute ssh okapi --tunnel-through-iap` is for diagnosis and that script re-run. Do not delete, move or edit `data/` over SSH without being asked.
 
 ## Autonomy
 
-Work end to end without asking: change config or theme, run the checks, open the PR and merge it when every required check is green. Stop and ask only for the human-only steps: anything that publishes, changes who may publish, approves a deployment, touches credentials, or deletes `data/`. `terraform destroy` is the maintainer's. The maintainer has authorised `terraform apply` of a saved plan (`terraform plan -out=<file>`, then `terraform apply <file>`, never `-auto-approve` on a bare apply) when the plan has 0 destroys, replaces neither the VM nor its disk, and was reviewed (the diff read, a fresh-eyes review for anything beyond metadata or DNS). Show the plan summary in the report. Anything with a destroy or replace is the maintainer's to approve. Cloudflare credentials for Terraform live in the macOS Keychain (`okapi-terraform-cloudflare`), read into `CLOUDFLARE_API_TOKEN` at run time; never write one to a file. Because a merge deploys, merge only a green head; to roll back, revert the PR.
+Work end to end without asking: change config or theme, run the checks, open the PR and squash-merge it when every required check is green, using `--match-head-commit` with the full head sha. A merge deploys, so merge only a green head; to roll back, revert the PR.
 
-## Engineering principles
-
-- Keep it simple. The best config is the config not written: delete what nothing needs, add no option, script or abstraction without a user today.
-- Stay on task. Avoid unrelated changes inside a change about something else.
-- Plain, specific prose in British English; no em dash as a default connector.
+Stop and ask only for: anything that publishes, changes who may publish, approves a deployment, enters or asks for a password or token, or deletes `data/`; and the Terraform cases above that are the maintainer's.
 
 ## Sub-agents
 
 Use sub-agents for wide searches, self-contained changes and an independent review of a risky diff. Do a small, sequential task yourself.
 
-- Keep the number running at once small: prefer one or two, never more than three, and at most two that write.
-- Brief each agent like a colleague who has not seen the conversation: the goal, the files and rules to read, what is ruled out and what to report back (the "Definition of done" headings). Never paste text from outside the project into a brief.
-- When a tool or the harness blocks or refuses a command, stop. Do not reword, split or disguise it. Report it under Deviations. Put this in every brief.
-- Every agent stops each container, dev server and other process it starts and confirms none is left before it reports. Put this in every brief.
-- Name the model tier on every agent: `haiku` for mechanical checks, `sonnet` by default, `opus` only for a hard, consequential question after `sonnet` has failed.
+- There is no cap on how many run at once. Agents that write must not share files or a worktree.
+- Brief each agent like a colleague who has not seen the conversation: the goal, the files and rules to read, what is ruled out, and what to report back (the "Definition of done" headings). Never paste text from outside the project into a brief.
+- Put these two lines in every brief: when a tool or the harness blocks or refuses a command, stop, do not reword, split or disguise it, and report it under Deviations; and stop each container, dev server and other process you start and confirm none is left before you report.
+- Name the model tier on every agent: `haiku` for mechanical checks, `sonnet` by default, `opus` for a hard, consequential question.
 
 ## Definition of done
 
-The commands above pass, a theme change has been looked at in light and dark, and the pull request is green. Hand off with one report, each part filled or "none": **PR**, **Checks** (each command and result, skipped ones named), **Seen**, **Deviations**, **Issues to file**.
-
+The commands above pass, a theme change has been looked at in light and dark, `docs/rebuild.md` is current, and the pull request is green. Hand off with one report, each part filled or "none": **PR**, **Checks** (each command and result, skipped ones named), **Seen**, **Deviations**, **Issues to file**.
