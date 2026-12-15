@@ -118,6 +118,7 @@ h1 { font-weight: 650; }
 .endpoint:has(h3 span[title="MapCairn"]) { --fav: url("{{icon:mapcairn}}"); }
 .endpoint:has(h3 span[title="MapCairn Docs"]) { --fav: url("{{icon:mapcairn-docs}}"); }
 .endpoint:has(h3 span[title="MapCairn Storybook"]) { --fav: url("{{icon:mapcairn-storybook}}"); }
+.endpoint:has(h3 span[title="Beszel"]) { --fav: url("{{icon:beszel}}"); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
