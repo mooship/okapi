@@ -13,12 +13,13 @@ A Gatus uptime dashboard in a container. It monitors the `/health` endpoint of t
 
 ## Layout
 
-- `compose.yaml`: Gatus and the Beszel hub and agent (host metrics), each pinned by version and digest. Loopback ports 3001 and 8090 only.
+- `compose.yaml`: Gatus and the Beszel hub and agent (host metrics), each pinned by version and digest. Loopback ports 3001 and 8090 only; Caddy on the VM serves them to the tailnet over HTTPS.
 - `config/endpoints.yaml`: what is monitored. Hand-edited.
 - `config/ui.yaml`: generated from `theme/` by `scripts/build-theme.mjs`. Never edit by hand.
 - `theme/`: `theme.css`, `brand.svg`, `icons/` (one favicon per monitored site).
 - `scripts/`: `build-theme.mjs`, and `deploy.sh`, which only the VM's timer runs; do not run it locally.
-- `infra/`: Terraform for the Google Cloud side (VM, IAM, firewall, APIs, budget) and `startup.sh`, which builds the VM. Plan and apply as in the README; never put a project ID, billing account or token in a committed file (`terraform.tfvars` and `backend.hcl` are ignored).
+- `infra/`: Terraform for the Google Cloud side (VM, IAM, firewall, APIs, budget, the Caddy token's secret) and the Cloudflare side (tailnet DNS records, Caddy's scoped DNS token), and `startup.sh`, which builds the VM, Caddy included. `infra/caddy/` holds the Caddyfile and unit. Plan and apply as in the README; never put a project ID, billing account or token in a committed file (`terraform.tfvars` and `backend.hcl` are ignored).
+- `docs/rebuild.md`: how to recreate the VM and everything around it from nothing. A change to `infra/` or to a manual step updates it in the same PR.
 - `.claude/skills/`: the procedures; load the one that matches the task.
 
 ## Commands
@@ -46,7 +47,7 @@ A web project is monitored only if `GET /health` returns 200 with JSON `{"status
 
 ## Autonomy
 
-Work end to end without asking: change config or theme, run the checks, open the PR and merge it when every required check is green. Stop and ask only for the human-only steps: anything that publishes, changes who may publish, approves a deployment, touches credentials, or deletes `data/`. `terraform destroy` is the maintainer's. Run `terraform apply` only when the maintainer's request asks for it, from a saved plan you showed them; otherwise open the PR and give the `terraform plan` result (or say it could not be run). Because a merge deploys, merge only a green head; to roll back, revert the PR.
+Work end to end without asking: change config or theme, run the checks, open the PR and merge it when every required check is green. Stop and ask only for the human-only steps: anything that publishes, changes who may publish, approves a deployment, touches credentials, or deletes `data/`. `terraform destroy` is the maintainer's. The maintainer has authorised `terraform apply` of a saved plan (`terraform plan -out=<file>`, then `terraform apply <file>`, never `-auto-approve` on a bare apply) when the plan has 0 destroys, replaces neither the VM nor its disk, and was reviewed (the diff read, a fresh-eyes review for anything beyond metadata or DNS). Show the plan summary in the report. Anything with a destroy or replace is the maintainer's to approve. Cloudflare credentials for Terraform live in the macOS Keychain (`okapi-terraform-cloudflare`), read into `CLOUDFLARE_API_TOKEN` at run time; never write one to a file. Because a merge deploys, merge only a green head; to roll back, revert the PR.
 
 ## Engineering principles
 

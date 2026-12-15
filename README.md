@@ -24,13 +24,16 @@ A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes as the `depl
 
 ### Infrastructure as code
 
-[`infra/`](infra) is Terraform for everything in Google Cloud: the VM, its service account (log and metric writer only), the IAP firewall rule, the enabled APIs and the spend alert. `infra/startup.sh` runs on every boot and builds the box: Docker, Tailscale, the clone and the deploy timer. State is in a versioned Cloud Storage bucket.
+A full rebuild, step by step, is in [docs/rebuild.md](docs/rebuild.md).
+
+[`infra/`](infra) is Terraform for the Google Cloud side (the VM, its service account, the IAP firewall rule, the enabled APIs, the spend alert and the secret that holds Caddy's token) and the Cloudflare side (the tailnet DNS records and Caddy's scoped token). `infra/startup.sh` runs on every boot and builds the box: Docker, Tailscale, the clone, Caddy and the deploy timer. State is in a versioned Cloud Storage bucket.
 
 ```bash
 cd infra
-cp terraform.tfvars.example terraform.tfvars   # project, billing account, VM name
+cp terraform.tfvars.example terraform.tfvars   # project, billing account, VM name, zone and hostnames
 cp backend.hcl.example backend.hcl             # state bucket
 export GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token)
+export CLOUDFLARE_API_TOKEN=...   # see docs/rebuild.md, step 2
 terraform init -backend-config=backend.hcl
 terraform plan
 terraform apply
@@ -42,9 +45,7 @@ Bootstrap, once per project: create the state bucket (`gcloud storage buckets cr
 
 Caddy on the VM serves Gatus and the Beszel hub at real hostnames on a domain you own, with Let's Encrypt certificates, reachable only over the tailnet. Gatus and the hub stay on loopback (`127.0.0.1:3001` and `:8090`); Caddy binds only the VM's Tailscale address, so nothing answers on the public IP. Certificates use the DNS-01 challenge, so no inbound port is opened.
 
-1. In Cloudflare, add DNS-only (not proxied) `A` records for each hostname pointing at `tailscale ip -4`, and an API token limited to Zone:Zone:Read and Zone:DNS:Edit on that one zone.
-2. On the VM, install a Caddy build that includes `github.com/caddy-dns/cloudflare` as `/usr/local/bin/caddy` (the stock package lacks it; `caddy list-modules` must show `dns.providers.cloudflare`), create a `caddy` system user, and copy [`infra/caddy/`](infra/caddy) into place: `Caddyfile` to `/etc/caddy/`, `caddy.service` to `/etc/systemd/system/`, and `caddy.env.example` to `/etc/caddy/caddy.env` (mode 640, owner `root:caddy`) with the token, address and hostnames filled in.
-3. Run `sudo tailscale serve reset` (Caddy needs port 443 on the tailnet address), then `sudo systemctl enable --now caddy`. Set `BESZEL_APP_URL` in `.env` to the hub's address.
+Terraform does the Cloudflare and Google side (`infra/cloudflare.tf`): the DNS-only `A` records, a token limited to Zone:Zone:Read and Zone:DNS:Edit on the one zone, and the secret that holds it. Set `cloudflare_zone_id`, `gatus_hostname`, `beszel_hostname` and `tailnet_ip` in `terraform.tfvars`, export `CLOUDFLARE_API_TOKEN` (a token that can edit DNS on the zone and write API tokens) and apply. `infra/startup.sh` then installs Caddy (pinned, with the `caddy-dns/cloudflare` module), reads the token from Secret Manager, writes `/etc/caddy/caddy.env` (mode 640, `root:caddy`), installs `infra/caddy/`, starts Caddy and sets `BESZEL_APP_URL`. It waits until the VM has joined the tailnet. To re-run it after a change: `sudo google_metadata_script_runner startup`.
 
 Caddy renews certificates by itself; follow it with `journalctl -u caddy`. Hostnames and the token live only in `/etc/caddy/caddy.env`, never in git.
 
@@ -97,7 +98,7 @@ Site favicons on the cards are small files in `theme/icons/`, embedded as data U
 
 ## Move it to another machine
 
-Clone the repo and run `docker compose up -d`. History is the SQLite file in `data/`: stop the container, copy that folder across, then start it.
+To run it on any machine with Docker: clone the repo and run `docker compose up -d`. History is the SQLite file in `data/`: stop the container, copy that folder across, then start it. To rebuild the Google Cloud VM and everything around it from nothing, follow [docs/rebuild.md](docs/rebuild.md).
 
 ## Upgrading
 

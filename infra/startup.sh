@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs as root on every boot, so it must be idempotent. Builds the VM from Debian 13: Docker,
-# Tailscale, a clone of this repo and the deploy timer. Joining the tailnet is manual (README).
+# Tailscale, a clone of this repo, Caddy for tailnet HTTPS and the deploy timer. Joining the tailnet
+# is manual (README); Caddy waits for it.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -64,3 +65,75 @@ WantedBy=timers.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now okapi-deploy.timer
+
+# --- Caddy: tailnet-only HTTPS on our own hostnames (README, Own-domain HTTPS) ---
+# Pinned. The stock package lacks the Cloudflare DNS module, so use the download service's build.
+CADDY_VERSION=v2.11.9
+CADDY_DNS_CLOUDFLARE=v0.2.4
+caddy_upgraded=0
+META=http://metadata.google.internal/computeMetadata/v1
+meta() { curl -fsS -H 'Metadata-Flavor: Google' "$META/$1"; }
+
+if ! /usr/local/bin/caddy version 2>/dev/null | grep -q "^$CADDY_VERSION "; then
+  curl -fsSL -o /usr/local/bin/caddy.new \
+    "https://caddyserver.com/api/download?os=linux&arch=$(dpkg --print-architecture)&version=$CADDY_VERSION&p=github.com/caddy-dns/cloudflare@$CADDY_DNS_CLOUDFLARE"
+  chmod 0755 /usr/local/bin/caddy.new
+  MODULES=$(/usr/local/bin/caddy.new list-modules)
+  grep -q '^dns.providers.cloudflare$' <<<"$MODULES"
+  mv /usr/local/bin/caddy.new /usr/local/bin/caddy
+  caddy_upgraded=1
+fi
+id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --shell /usr/sbin/nologin caddy
+
+if tailscale status >/dev/null 2>&1; then
+  GATUS_HOST=$(meta instance/attributes/gatus-hostname)
+  BESZEL_HOST=$(meta instance/attributes/beszel-hostname)
+  SECRET=$(meta instance/attributes/caddy-token-secret)
+  PROJECT=$(meta project/project-id)
+  ACCESS=$(meta instance/service-accounts/default/token | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')
+  # The bearer token goes in on stdin, not argv, so it never shows in `ps`.
+  CF_API_TOKEN=$(curl -fsS --config - \
+    "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$SECRET/versions/latest:access" \
+    <<<"header = \"Authorization: Bearer $ACCESS\"" |
+    python3 -c 'import base64,json,sys;print(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode(),end="")')
+
+  TAILNET_IP=$(tailscale ip -4 | head -n1)
+  [ -n "$TAILNET_IP" ] && [ -n "$CF_API_TOKEN" ]
+
+  install -d -m 0755 /etc/caddy
+  (
+    umask 077
+    printf 'CF_API_TOKEN=%s\nTAILNET_IP=%s\nGATUS_HOST=%s\nBESZEL_HOST=%s\n' \
+      "$CF_API_TOKEN" "$TAILNET_IP" "$GATUS_HOST" "$BESZEL_HOST" >/etc/caddy/caddy.env.new
+  )
+  chown root:caddy /etc/caddy/caddy.env.new && chmod 0640 /etc/caddy/caddy.env.new
+
+  changed=$caddy_upgraded
+  put() { # put <source> <destination>: replace only on change
+    if ! cmp -s "$1" "$2"; then install -m "${3:-0644}" -o root -g "${4:-root}" "$1" "$2"; changed=1; fi
+  }
+  put /etc/caddy/caddy.env.new /etc/caddy/caddy.env 0640 caddy
+  rm -f /etc/caddy/caddy.env.new
+  put "$CLONE/infra/caddy/Caddyfile" /etc/caddy/Caddyfile
+  put "$CLONE/infra/caddy/caddy.service" /etc/systemd/system/caddy.service
+  systemctl daemon-reload
+  systemctl enable caddy >/dev/null 2>&1
+  if [ "$changed" = 1 ]; then systemctl restart caddy; else systemctl start caddy; fi
+  sleep 3
+  systemctl is-active --quiet caddy || echo "Caddy is not running: see 'journalctl -u caddy'." >&2
+
+  # Links in Beszel alerts point at the hub's real address. Recreate it only when that changes.
+  ENV_FILE=$CLONE/.env
+  WANT="BESZEL_APP_URL=https://$BESZEL_HOST"
+  if ! grep -qxF "$WANT" "$ENV_FILE" 2>/dev/null; then
+    (
+      umask 077
+      { grep -v '^BESZEL_APP_URL=' "$ENV_FILE" 2>/dev/null || true; echo "$WANT"; } >"$ENV_FILE.new"
+    )
+    chown deploy: "$ENV_FILE.new"
+    mv "$ENV_FILE.new" "$ENV_FILE"
+    (cd "$CLONE" && runuser -u deploy -- docker compose up -d) || true
+  fi
+else
+  echo "Not on the tailnet yet: Caddy is installed but not started." >&2
+fi
