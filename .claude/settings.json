@@ -50,12 +50,12 @@
       "Read(.env.production)",
       "Read(.env.development)",
       "Bash(terraform apply:*)",
-      "Bash(terraform -chdir=* apply:*)",
-      "Bash(terraform -chdir=* destroy:*)",
+      "Bash(terraform -chdir=* apply*)",
+      "Bash(terraform -chdir=* destroy*)",
       "Bash(gcloud compute instances delete:*)",
       "Bash(gcloud compute disks delete:*)",
       "Bash(gh pr merge * --admin*)",
-      "Bash(rm -rf */data:*)",
+      "Bash(rm -rf */data*)",
       "Bash(rm -rf data*)"
     ]
   }
