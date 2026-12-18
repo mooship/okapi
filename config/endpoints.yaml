@@ -55,13 +55,14 @@ endpoints:
       - "[RESPONSE_TIME] < 2000"
       - "[CERTIFICATE_EXPIRATION] > 168h"
 
-  # The router, on the tailnet. Not a web project, so no /health: a TCP connect to its SSH port
-  # from the VM says it is up and reachable. The address comes from the environment so no
+  # The router, on the tailnet. Not a web project, so no /health: a TCP connect to its web port
+  # from the VM says it is up and reachable. Not SSH: dropbear logs two lines per connect, which
+  # at one a minute floods the router's small RAM log; the web server logs nothing. The address comes from the environment so no
   # tailnet address is committed.
   - name: Tarsier
     group: Host
-    url: "tcp://${TARSIER_ADDR}:22"
-    interval: 5m
+    url: "tcp://${TARSIER_ADDR}:443"
+    interval: 1m
     conditions:
       - "[CONNECTED] == true"
     alerts:
