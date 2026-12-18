@@ -10,6 +10,8 @@ services:
       GATUS_CONFIG_PATH: /config
       # Where the Beszel check looks; .env sets the public address on the VM.
       BESZEL_APP_URL: ${BESZEL_APP_URL:-http://beszel:8090}
+      # The router's tailnet address; .env sets it on the VM. The default fails the check, not Gatus.
+      TARSIER_ADDR: ${TARSIER_ADDR:-127.0.0.1}
     # Loopback only: reached through Caddy (README, Own-domain HTTPS).
     ports:
       - "127.0.0.1:3001:8080"

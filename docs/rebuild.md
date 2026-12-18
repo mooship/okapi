@@ -18,7 +18,7 @@ How to recreate the whole setup in a new Google Cloud project, or after the VM i
 | Cloudflare DNS records, Caddy's scoped token and the secret that holds it (`infra/cloudflare.tf`) | The default network's open firewall rules, which Terraform does not remove (step 1) |
 | Docker, Tailscale, the clone, the deploy timer, Caddy and its env file (`infra/startup.sh`) | The Cloudflare bootstrap token Terraform runs with (step 2) |
 | Gatus and Beszel containers, config and theme (`compose.yaml`, `config/`, `theme/`) | Joining the tailnet and its key expiry (step 5) |
-| `BESZEL_APP_URL` in the VM's `.env` (set by `startup.sh`) | Secrets in the VM's `.env`: ntfy topic, Beszel key and token (step 8) |
+| `BESZEL_APP_URL` in the VM's `.env` (set by `startup.sh`) | Secrets in the VM's `.env`: ntfy topic, router address, Beszel key and token (step 8) |
 | | Beszel's admin account and systems, Gatus history: both live in `data/` (step 7) |
 | | The branch ruleset on `main` and other GitHub settings |
 | | Each device's DNS: a filtering resolver such as NextDNS may block names that resolve to a `100.x` address, so allow-list the two hostnames |
@@ -63,7 +63,7 @@ How to recreate the whole setup in a new Google Cloud project, or after the VM i
    cd /opt/status/gatus && sudo -u deploy docker compose down
    ```
    Copy the old `data/` folder over `/opt/status/gatus/data/` as root with `cp -a` or `rsync -a`, so owners and modes survive. Nothing backs `data/` up: if the old disk is gone, the history is gone, and Beszel needs a new admin account and the system added again.
-8. **Secrets.** Edit `/opt/status/gatus/.env` as the `deploy` user (`sudo -u deploy`; keep its owner and mode 600), never in git: `NTFY_TOPIC` for alerts (README, Alerts), and `COMPOSE_PROFILES=agent`, `BESZEL_KEY` and `BESZEL_TOKEN` once the system is added in the hub (README, Host metrics). Then `sudo systemctl start okapi-deploy.service`.
+8. **Secrets.** Edit `/opt/status/gatus/.env` as the `deploy` user (`sudo -u deploy`; keep its owner and mode 600), never in git: `NTFY_TOPIC` for alerts (README, Alerts), `TARSIER_ADDR` (the router's tailnet IP, for the Tarsier check), and `COMPOSE_PROFILES=agent`, `BESZEL_KEY` and `BESZEL_TOKEN` once the system is added in the hub (README, Host metrics). Then `sudo systemctl start okapi-deploy.service`.
 9. **Check.** From a device on the tailnet, both hostnames load with a valid certificate. From outside, nothing answers on the VM's public address (ports 80, 443, 3001 and 8090 time out), and `gcloud compute firewall-rules list` shows only `allow-iap-ssh` and `default-allow-internal`.
 
 ## Things to know
