@@ -63,7 +63,7 @@ How to recreate the whole setup in a new Google Cloud project, or after the VM i
    cd /opt/status/gatus && sudo -u deploy docker compose down
    ```
    Copy the old `data/` folder over `/opt/status/gatus/data/` as root with `cp -a` or `rsync -a`, so owners and modes survive. Nothing backs `data/` up: if the old disk is gone, the history is gone, and Beszel needs a new admin account and the system added again.
-8. **Secrets.** Edit `/opt/status/gatus/.env` as the `deploy` user (`sudo -u deploy`; keep its owner and mode 600), never in git: `NTFY_TOPIC` for alerts (README, Alerts), `TARSIER_ADDR` (the router's tailnet IP, for the Tarsier check), and `COMPOSE_PROFILES=agent`, `BESZEL_KEY` and `BESZEL_TOKEN` once the system is added in the hub (README, Host metrics). Then `sudo systemctl start okapi-deploy.service`.
+8. **Secrets.** Edit `/opt/status/gatus/.env` as the `deploy` user (`sudo -u deploy`; keep its owner and mode 600), never in git: `NTFY_TOPIC` for alerts (README, Alerts), `TARSIER_ADDR` (the router's tailnet IP, for the tarsier check), and `COMPOSE_PROFILES=agent`, `BESZEL_KEY` and `BESZEL_TOKEN` once the system is added in the hub (README, Host metrics). Then `sudo systemctl start okapi-deploy.service`.
 9. **Check.** From a device on the tailnet, both hostnames load with a valid certificate. From outside, nothing answers on the VM's public address (ports 80, 443, 3001 and 8090 time out), and `gcloud compute firewall-rules list` shows only `allow-iap-ssh` and `default-allow-internal`.
 
 ## Things to know

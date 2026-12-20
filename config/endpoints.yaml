@@ -16,8 +16,11 @@ x-endpoint-defaults: &defaults
     - "[BODY].status == ok"
     - "[RESPONSE_TIME] < 2000"
     - "[CERTIFICATE_EXPIRATION] > 168h"
+  # Gatus puts the description in the middle of a fixed sentence, for both the failure and the
+  # recovery alert, so it names what is checked rather than what went wrong.
   alerts:
     - type: ntfy
+      description: "site health check (up, answers within 2 s, certificate valid for 7 more days)"
       failure-threshold: 3
       success-threshold: 2
       send-on-resolved: true
@@ -59,7 +62,7 @@ endpoints:
   # from the VM says it is up and reachable. Not SSH: dropbear logs two lines per connect, which
   # at one a minute floods the router's small RAM log; the web server logs nothing. The address comes from the environment so no
   # tailnet address is committed.
-  - name: Tarsier
+  - name: tarsier
     group: Host
     url: "tcp://${TARSIER_ADDR}:443"
     interval: 1m
@@ -67,6 +70,7 @@ endpoints:
       - "[CONNECTED] == true"
     alerts:
       - type: ntfy
+        description: "home router, reached over Tailscale from Google Cloud. Down means a power or internet cut at home, or an update that did not come back; a normal update restarts it for about 2 minutes, too short to alert"
         failure-threshold: 3
         success-threshold: 2
         send-on-resolved: true
