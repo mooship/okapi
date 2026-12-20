@@ -1,6 +1,6 @@
 # Okapi
 
-My personal uptime dashboard: [Gatus](https://github.com/TwiN/gatus) in a container, watching the `/health` endpoint of each of my web projects. Private to my tailnet, so it has no login.
+My personal uptime dashboard: [Gatus](https://github.com/TwiN/gatus) in a container, watching the `/health` endpoint of each of my web projects, plus the Beszel hub and my home router. Private to my tailnet, so it has no login.
 
 Everything is configuration as code. What is monitored is `config/endpoints.yaml`; the look is `theme/`.
 
@@ -18,9 +18,9 @@ The dashboard listens on `127.0.0.1:3001` only. On the VM, Caddy serves it to th
 
 ## Hosting
 
-It runs on a Google Cloud `e2-micro` VM (Debian 13, `us-east1`, 30 GB standard disk, Secure Boot on) named `okapi`. The VM accepts nothing from the public internet: the only inbound rule is SSH from Identity-Aware Proxy (`gcloud compute ssh okapi --tunnel-through-iap`) and the dashboard and the Beszel hub are served to the tailnet by Caddy (see "Own-domain HTTPS").
+It runs on a Google Cloud `e2-micro` VM (Debian 13, `us-east1`, 30 GB standard disk, Secure Boot on) named `okapi`. The VM accepts nothing from the public internet: the only inbound rule is SSH from Identity-Aware Proxy (`gcloud compute ssh okapi --zone us-east1-b --tunnel-through-iap`) and the dashboard and the Beszel hub are served to the tailnet by Caddy (see "Own-domain HTTPS").
 
-A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes as the `deploy` user: it fast-forwards the clone in `/opt/status/gatus` to `main` and recreates the containers only when `config/` or `compose.yaml` changed, so a merged PR deploys itself. To deploy straight away: `sudo systemctl start okapi-deploy.service`. Logs: `journalctl -u okapi-deploy`.
+A systemd timer on the VM runs `scripts/deploy.sh` every 15 minutes as the `deploy` user: it fast-forwards the clone in `/opt/status/gatus` to `main` and recreates the containers only when `config/` or `compose.yaml` changed, so a merged PR deploys itself. The VM pulls without a login, so this repository has to stay public: making it private stops deploys. To deploy straight away: `sudo systemctl start okapi-deploy.service`. Logs: `journalctl -u okapi-deploy`.
 
 ### Infrastructure as code
 
@@ -81,7 +81,10 @@ BESZEL_TOKEN=<token>
 
 ## Change what is monitored
 
-Edit `config/endpoints.yaml`, then `docker compose restart gatus`. Every endpoint checks for a 200, `status` equal to `ok` in the JSON body, and a response under two seconds. A web project only belongs here once it serves `GET /health`; the contract is in [AGENTS.md](AGENTS.md). The one exception is the Beszel hub, which has no such route: it is checked at its own `/api/health` for a 200, response time and certificate expiry, so a failing Caddy certificate renewal shows up as an alert.
+Edit `config/endpoints.yaml`, then `docker compose restart gatus`. Every web project is checked for a 200, `status` equal to `ok` in the JSON body, a response under two seconds and a certificate valid for at least seven more days. A web project only belongs here once it serves `GET /health`; the contract is in [AGENTS.md](AGENTS.md). Two checks are not web projects:
+
+- **Beszel hub:** its own `/api/health`, for a 200, response time and certificate expiry, so a failing Caddy certificate renewal shows up as an alert.
+- **tarsier, the home router:** a TCP connection to its web port over the tailnet. Its address is `TARSIER_ADDR` in the VM's `.env`.
 
 ## Change the look
 

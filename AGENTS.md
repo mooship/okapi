@@ -13,7 +13,7 @@ The maintainer runs these. An agent may run `terraform fmt`, `validate` and `pla
 
 ## About
 
-A [Gatus](https://github.com/TwiN/gatus) uptime dashboard in a container. It checks the `/health` endpoint of the maintainer's web projects, plus the Beszel hub. One maintainer. The dashboard is private to a tailnet. The repository is public.
+A [Gatus](https://github.com/TwiN/gatus) uptime dashboard in a container. It checks the `/health` endpoint of the maintainer's web projects, plus the Beszel hub and the home router. One maintainer. The dashboard is private to a tailnet. The repository is public and must stay so: the VM pulls it without a login, and GitHub enforces the `main` ruleset only on a public repository (free plan).
 
 ## Hosting
 
@@ -30,7 +30,7 @@ A [Gatus](https://github.com/TwiN/gatus) uptime dashboard in a container. It che
 | `config/endpoints.yaml` | What is monitored | Hand-edited |
 | `config/ui.yaml` | Dashboard config generated from `theme/` | Never edit; run `node scripts/build-theme.mjs` |
 | `theme/` | `theme.css`, `brand.svg`, `icons/` (one favicon per card) | See Theme below |
-| `scripts/` | `build-theme.mjs`, `check-theme-selectors.mjs`, `deploy.sh` | Never run `deploy.sh`: only the VM's timer does |
+| `scripts/` | `check.sh`, `build-theme.mjs`, `check-theme-selectors.mjs`, `deploy.sh` | Never run `deploy.sh`: only the VM's timer does |
 | `infra/` | Terraform (Google Cloud and Cloudflare), `startup.sh` (builds the VM, Caddy included), `caddy/` | See Infrastructure below |
 | `docs/rebuild.md` | Recreate the VM and its surroundings from nothing | Update it in the same PR as any change to `infra/` or to a manual step |
 | `.claude/skills/` | Procedures: `add-endpoint`, `add-health-endpoint` (for the monitored projects' repos, not this one), `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first`, `verify` | Load the one that matches the task |
@@ -51,7 +51,7 @@ Docker on the maintainer's Mac is OrbStack: run `orbctl start` if the daemon is 
 
 ## The `/health` contract
 
-A web project is monitored only if `GET /health` returns 200 with JSON `{"status":"ok"}`, `Cache-Control: no-store`, and nothing else: no database, secrets, version or user data. Liveness only. The skill `add-health-endpoint` adds it to a project. The one exception is the Beszel hub, checked at its own `/api/health` for status, response time and certificate expiry.
+A web project is monitored only if `GET /health` returns 200 with JSON `{"status":"ok"}`, `Cache-Control: no-store`, and nothing else: no database, secrets, version or user data. Liveness only. The skill `add-health-endpoint` adds it to a project. Two checks are not web projects: the Beszel hub, at its own `/api/health` for status, response time and certificate expiry, and the home router (`tarsier`), a TCP connection to port 443 at `TARSIER_ADDR`.
 
 ## Rules
 
@@ -78,7 +78,7 @@ A web project is monitored only if `GET /health` returns 200 with JSON `{"status
 - Agents plan only: `terraform plan -out=okapi.tfplan` in `infra/` (plan files are ignored by git), read it, and report adds, changes and destroys. The maintainer applies the saved plan (`terraform apply okapi.tfplan`, never `-auto-approve`). See "Never run" above.
 - Terraform's Cloudflare token lives in the macOS Keychain item `okapi-terraform-cloudflare` and goes into `CLOUDFLARE_API_TOKEN` for the run. Never write it to a file or print it.
 - `infra/startup.sh` runs on boot. A change to it or to `infra/caddy/` reaches the running VM only after `sudo google_metadata_script_runner startup` there.
-- `gcloud compute ssh okapi --tunnel-through-iap` is for diagnosis and that script re-run. Do not delete, move or edit `data/` over SSH without being asked.
+- `gcloud compute ssh okapi --zone us-east1-b --tunnel-through-iap` is for diagnosis and that script re-run. Do not delete, move or edit `data/` over SSH without being asked.
 
 ## Autonomy
 
