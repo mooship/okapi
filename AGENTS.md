@@ -33,12 +33,13 @@ A [Gatus](https://github.com/TwiN/gatus) uptime dashboard in a container. It che
 | `scripts/` | `build-theme.mjs`, `check-theme-selectors.mjs`, `deploy.sh` | Never run `deploy.sh`: only the VM's timer does |
 | `infra/` | Terraform (Google Cloud and Cloudflare), `startup.sh` (builds the VM, Caddy included), `caddy/` | See Infrastructure below |
 | `docs/rebuild.md` | Recreate the VM and its surroundings from nothing | Update it in the same PR as any change to `infra/` or to a manual step |
-| `.claude/skills/` | Procedures: `add-endpoint`, `add-health-endpoint` (for the monitored projects' repos, not this one), `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first` | Load the one that matches the task |
+| `.claude/skills/` | Procedures: `add-endpoint`, `add-health-endpoint` (for the monitored projects' repos, not this one), `restyle`, `upgrade-gatus`, `triage-dependency-pr`, `land-pr`, `delete-first`, `verify` | Load the one that matches the task |
 | `.claude/agents/` | `implementer`, `fresh-eyes-reviewer`, `lean-reviewer`, `security-reviewer` | See Sub-agents |
 
 ## Commands
 
 ```bash
+bash scripts/check.sh                   # all fast checks below in one go (also the Stop hook)
 node scripts/build-theme.mjs --check    # must pass; run without --check after editing theme/
 node scripts/check-theme-selectors.mjs  # with Gatus running: theme.css uses only classes Gatus ships
 docker compose config -q                # validate compose.yaml

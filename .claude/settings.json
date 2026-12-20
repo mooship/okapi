@@ -36,7 +36,8 @@
       "Bash(gcloud compute scp *)",
       "Bash(gcloud auth print-access-token)",
       "Bash(security find-generic-password -s okapi-terraform-cloudflare *)",
-      "Bash(gh pr merge * --squash --match-head-commit *)"
+      "Bash(gh pr merge * --squash --match-head-commit *)",
+      "Bash(bash scripts/check.sh)"
     ],
     "deny": [
       "Bash(git push --force:*)",
@@ -56,7 +57,28 @@
       "Bash(gcloud compute disks delete:*)",
       "Bash(gh pr merge * --admin*)",
       "Bash(rm -rf */data*)",
-      "Bash(rm -rf data*)"
+      "Bash(rm -rf data*)",
+      "Read(infra/terraform.tfvars)",
+      "Read(infra/backend.hcl)",
+      "Read(**/*.pem)",
+      "Bash(git reset --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)",
+      "Bash(git clean *)",
+      "Bash(git restore *)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/on-stop.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
