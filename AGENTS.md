@@ -60,6 +60,7 @@ A web project is monitored only if `GET /health` returns 200 with JSON `{"status
 - **Data is state.** `data/` holds the check history and Beszel's accounts. Never delete or commit it. Change it only when asked, and take a copy first.
 - **Delete before adding.** The best config is the config not written. Add no option, script or abstraction without a user today (skill `delete-first`).
 - **Stay on task.** No unrelated changes inside a change about something else.
+- **Work off the latest `main`.** Run `git fetch origin` before you read, plan or branch, and create the branch or worktree from `origin/main`, never from a local `main` that may be stale. Fetch again before you push and before you merge, and bring the branch up to date with `origin/main` if it has moved.
 - **Commits and PRs.** Conventional Commits, one change per PR, on a branch. CI passes, then squash-merge. PR text has no assistant attribution. Issues and PRs are public: plain facts, neutral voice, no personal details.
 - **Prose.** Plain, specific British English. No em dash as a connector.
 
