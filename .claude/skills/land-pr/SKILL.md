@@ -1,6 +1,6 @@
 ---
 name: land-pr
-description: Ship a change here: branch, commit, PR, wait for CI, squash-merge when green. Use when work in this repo is finished.
+description: "Ship a change here: branch, commit, PR, wait for CI, squash-merge when green. Use when work in this repo is finished."
 ---
 
 # Land a change
