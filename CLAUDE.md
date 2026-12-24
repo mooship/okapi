@@ -12,7 +12,7 @@ In Claude Code the tiers are `haiku` (small and fast), `sonnet` (default) and `o
 
 ## Workflows
 
-Use the Workflow tool only when a task has a real pipeline or saves real work over doing it directly. If `ultracode` is not already on for the session, state the rough shape and cost in one or two sentences and wait for a go-ahead.
+Use the Workflow tool only when a task has a real pipeline or saves real work over doing it directly. If `ultracode` is not already on for the session, state the rough shape and cost in one or two sentences and wait for a go-ahead. Every `agent()` call in a workflow script sets `model` explicitly.
 
 ## Personal preferences
 
