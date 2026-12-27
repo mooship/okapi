@@ -47,7 +47,12 @@ terraform -chdir=infra fmt -check && terraform -chdir=infra validate   # after e
 docker compose up -d && docker compose logs --tail 50 gatus            # run it; look for config errors
 ```
 
-Docker on the maintainer's Mac is OrbStack: run `orbctl start` if the daemon is down. Stop what you started (`docker compose down`) before you report.
+Docker on the maintainer's Mac is OrbStack: run `orbctl start` if the daemon is down. Always tidy up after Docker before you report:
+
+- Note what is running and which images exist before you start, and remove only what you added.
+- Remove your containers and networks (`docker compose down`), then the images and volumes you pulled or created, by name. Never use a `prune` command, and never touch `data/`.
+- If you started OrbStack, run `orbctl stop` once no other container is running. If it was already running, leave it running.
+- Confirm with `docker ps -a` and a port check, and say in the report what was removed.
 
 ## The `/health` contract
 
